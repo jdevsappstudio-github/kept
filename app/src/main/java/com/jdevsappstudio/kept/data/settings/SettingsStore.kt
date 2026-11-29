@@ -130,7 +130,7 @@ class DataStoreSettingsStore(private val context: Context) : SettingsStore {
     }
 
     override val themeMode: Flow<ThemeMode> = context.settings.data
-        .map { p -> ThemeMode.entries.firstOrNull { it.name == p[THEME_MODE] } ?: ThemeMode.SYSTEM }
+        .map { p -> ThemeMode.entries.firstOrNull { it.name == p[THEME_MODE] } ?: ThemeMode.LIGHT }
         .distinctUntilChanged()
 
     override suspend fun setThemeMode(mode: ThemeMode) {
