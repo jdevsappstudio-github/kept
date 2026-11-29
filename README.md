@@ -59,6 +59,8 @@ in Google's review. Until the listing is live, use the APK. This README will lin
    <img src="docs/images/play-protect.webp" width="260" alt="Play Protect dialog: Send app for a security check? with Always send, Send this time and Don't send">
 4. Open Kept. On a phone without Gemini Nano, choose to read in the cloud. Nothing to save yet? Tap **Try 3 examples**.
 
+**On a phone with Gemini Nano:** On-device reading hasn't been tested on supported hardware. If saves keep waiting after the model downloads, reopen Kept.
+
 Use a real phone if you can: Kept was built and tested on real phones, and cloud reads are protected by App Check with
 Play Integrity.
 
@@ -166,6 +168,8 @@ key *and* the previous classical key, which older Android versions still receive
 On-device reading needs a phone where AICore offers Gemini Nano to third-party apps. Kept checks
 `onDeviceExtension.checkStatus()` at onboarding and offers the download (`DOWNLOADABLE` → downloading → ready). Without
 Nano the app runs fully on the cloud path once you allow it.
+
+On-device reading hasn't been tested on supported hardware. If saves keep waiting after the model downloads, reopen Kept.
 
 ## Privacy
 
