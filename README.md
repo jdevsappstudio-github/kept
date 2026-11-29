@@ -5,7 +5,7 @@
 ![Kept: your saves, finally useful](docs/images/feature.png)
 
 **[⬇ Download the APK](https://github.com/jdevsappstudio-github/kept/releases/latest)** ·
-**[▶ Demo video](#demo-video)** ·
+**[▶ Demo video](https://youtu.be/hMmcSS8HZkU)** ·
 **[Website](https://jdevsappstudio.com/kept/)** ·
 [Google Play](https://play.google.com/store/apps/details?id=com.jdevsappstudio.kept) (in review) ·
 [Privacy](PRIVACY.md)
@@ -35,9 +35,12 @@ Built for the #BuildHybridAI hackathon (Nov 2026). Licence: Apache-2.0.
 
 ## Demo video
 
-▶ **Watch on YouTube:** _link added on 30 Nov 2026_. Under 3 minutes, English captions. Recorded on a OnePlus 8,
-which has no Gemini Nano, so the video shows the cloud path; the on-device path is described
-[below](#how-kept-uses-firebase-ai-logic).
+▶ **Watch on YouTube: https://youtu.be/hMmcSS8HZkU** (2:53, English captions).
+
+[![Kept demo video](https://img.youtube.com/vi/hMmcSS8HZkU/hqdefault.jpg)](https://youtu.be/hMmcSS8HZkU)
+
+Recorded on a OnePlus 8, which has no Gemini Nano, so the video shows the cloud path; the on-device path is
+described [below](#how-kept-uses-firebase-ai-logic).
 
 ## Try it
 
@@ -56,7 +59,8 @@ in Google's review. Until the listing is live, use the APK. This README will lin
    <img src="docs/images/play-protect.webp" width="260" alt="Play Protect dialog: Send app for a security check? with Always send, Send this time and Don't send">
 4. Open Kept. On a phone without Gemini Nano, choose to read in the cloud. Nothing to save yet? Tap **Try 3 examples**.
 
-Use a real phone: cloud reads are protected by App Check with Play Integrity, which emulators don't pass.
+Use a real phone if you can: Kept was built and tested on real phones, and cloud reads are protected by App Check with
+Play Integrity.
 
 No account, no sign-in, no ads. Every feature is free and unlocked. Cloud use has a daily cap so one person can't drain the shared quota: 100 cloud reads
 and 20 answers a day, reset at midnight.
