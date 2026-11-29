@@ -5,16 +5,16 @@
 ![Kept: your saves, finally useful](docs/images/feature.png)
 
 **[⬇ Download the APK](https://github.com/jdevsappstudio-github/kept/releases/latest)** ·
-**[▶ Demo video](https://youtu.be/hMmcSS8HZkU)** ·
+**[▶ Demo video](https://youtu.be/OpjmlBA8N_E)** ·
 **[Website](https://jdevsappstudio.com/kept/)** ·
 [Google Play](https://play.google.com/store/apps/details?id=com.jdevsappstudio.kept) (in review) ·
 [Privacy](PRIVACY.md)
 
 <p>
-  <img src="docs/images/screen-1.webp" width="200" alt="Home: saves tagged, a Shakshuka recipe card and filter chips">
-  <img src="docs/images/screen-3.webp" width="200" alt="One screenshot read into five movie entries">
-  <img src="docs/images/screen-2.webp" width="200" alt="A card's detail page with summary, tags and ingredients">
-  <img src="docs/images/screen-4.webp" width="200" alt="Search finds a word that only appears inside a screenshot">
+  <img src="docs/images/screen-1.webp" width="200" align="top" alt="All shelves: Tips, Movies, Reels and Books, made from the saves themselves">
+  <img src="docs/images/screen-2.webp" width="200" align="top" alt="Movies shelf: eight films read out of four screenshots">
+  <img src="docs/images/screen-3.webp" width="200" align="top" alt="Search finds the word hashing, which only appears inside a screenshot">
+  <img src="docs/images/screen-4.webp" width="200" align="top" alt="Ask: 'What should I watch tonight?' answered from the saves, with the save it used">
 </p>
 
 People screenshot and share things they mean to come back to: a recipe reel, five movies a friend posted, a café in Goa,
@@ -35,9 +35,9 @@ Built for the #BuildHybridAI hackathon (Nov 2026). Licence: Apache-2.0.
 
 ## Demo video
 
-▶ **Watch on YouTube: https://youtu.be/hMmcSS8HZkU** (2:53, English captions).
+▶ **Watch on YouTube: https://youtu.be/OpjmlBA8N_E** (2:04, English captions).
 
-[![Kept demo video](https://img.youtube.com/vi/hMmcSS8HZkU/hqdefault.jpg)](https://youtu.be/hMmcSS8HZkU)
+[![Kept demo video](https://img.youtube.com/vi/OpjmlBA8N_E/hqdefault.jpg)](https://youtu.be/OpjmlBA8N_E)
 
 Recorded on a OnePlus 8, which has no Gemini Nano, so the video shows the cloud path; the on-device path is
 described [below](#how-kept-uses-firebase-ai-logic).
