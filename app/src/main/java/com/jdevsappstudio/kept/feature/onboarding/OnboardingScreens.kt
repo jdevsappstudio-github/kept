@@ -74,6 +74,7 @@ import com.jdevsappstudio.kept.core.designsystem.card
 import com.jdevsappstudio.kept.core.designsystem.typeIcon
 import com.jdevsappstudio.kept.core.designsystem.typeTint
 import com.jdevsappstudio.kept.core.model.ReadBy
+import com.jdevsappstudio.kept.core.model.ReadMode
 import com.jdevsappstudio.kept.core.model.Save
 import com.jdevsappstudio.kept.core.model.SaveSource
 import com.jdevsappstudio.kept.core.model.SaveStatus
@@ -259,10 +260,11 @@ fun FirstSaveScreen(state: OnboardingState, openable: ShareApp?, onAction: (Onbo
 /** 'Example · from a screenshot · not saved': drawn, not a real save (H35 merged practice into this step). */
 @Composable
 private fun ExampleCard(state: OnboardingState) {
-    val readBy = when {
-        !state.cloudPhone -> ReadBy.DEVICE
-        state.cloudHelp -> ReadBy.CLOUD
-        else -> null
+    val readBy = when (state.readMode) {
+        ReadMode.PHONE -> ReadBy.DEVICE
+        ReadMode.CLOUD -> ReadBy.CLOUD
+        ReadMode.HAND -> null
+        null -> if (!state.cloudPhone) ReadBy.DEVICE else if (state.cloudHelp) ReadBy.CLOUD else null
     }
     Box(
         Modifier.fillMaxWidth().aspectRatio(1.5f).clip(CardShape)
@@ -299,7 +301,7 @@ fun FirstCardScreen(state: OnboardingState, onAction: (OnboardingAction) -> Unit
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             KeptMark(44.dp)
             val line = (if (read) OnboardingRules.readLine(save) else null)
-                ?: OnboardingRules.pendingLine(save, state.device, state.pause, state.cloudHelp)
+                ?: OnboardingRules.pendingLine(save, state.device, state.pause, state.cloudHelp, state.readMode)
             Body(boldPart(line, OnboardingRules.boldInLine(line)))
         }
         HeroCard(save, label = "KEPT")

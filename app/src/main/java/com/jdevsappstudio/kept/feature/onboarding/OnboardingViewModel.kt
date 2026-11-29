@@ -3,6 +3,7 @@ package com.jdevsappstudio.kept.feature.onboarding
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jdevsappstudio.kept.core.model.ReadMode
 import com.jdevsappstudio.kept.core.model.Save
 import com.jdevsappstudio.kept.core.model.SaveStatus
 import com.jdevsappstudio.kept.core.model.SaveType
@@ -40,6 +41,7 @@ data class OnboardingState(
     /** Null while the on-device check runs (Get started waits for it). */
     val device: DeviceModelState? = null,
     val cloudHelp: Boolean = false,
+    val readMode: ReadMode? = null,
     val types: List<SaveType> = emptyList(),
     val apps: List<ShareApp> = emptyList(),
     /** The first save, once one exists (picked here or shared from another app), followed live. */
@@ -48,7 +50,7 @@ data class OnboardingState(
     /** A picked screenshot is being copied in. */
     val adding: Boolean = false,
 ) {
-    /** k-promise-cloud / k-unsupported path. */
+    /** k-promise-cloud: no on-device AI here. */
     val cloudPhone: Boolean get() = device == DeviceModelState.UNAVAILABLE
 }
 
@@ -73,8 +75,7 @@ sealed interface OnboardingAction {
 }
 
 sealed interface OnboardingEvent {
-    data object ToUnsupported : OnboardingEvent
-    data object ToTypes : OnboardingEvent
+    data object ToReadChoice : OnboardingEvent
     data object ToApps : OnboardingEvent
     data object ToFirst : OnboardingEvent
     data object LaunchPicker : OnboardingEvent
@@ -116,10 +117,11 @@ class OnboardingViewModel(
         .onStart { emit(null) }
 
     val state: StateFlow<OnboardingState> = combine(
-        device, settings.cloudHelp, combine(picks, imports.progress) { p, adding -> p to (adding != null) }, firstSave, pause,
-    ) { d, cloud, (p, adding), first, q ->
+        device, combine(settings.cloudHelp, settings.readMode) { c, m -> c to m },
+        combine(picks, imports.progress) { p, adding -> p to (adding != null) }, firstSave, pause,
+    ) { d, (cloud, mode), (p, adding), first, q ->
         // A pick that added nothing (a duplicate, an unreadable file) ends the progress too, so the button comes back.
-        OnboardingState(d, cloud, p.types, p.apps, first, q, adding = adding && first == null)
+        OnboardingState(d, cloud, mode, p.types, p.apps, first, q, adding = adding && first == null)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OnboardingState())
 
     private val _events = Channel<OnboardingEvent>()
@@ -127,13 +129,10 @@ class OnboardingViewModel(
 
     fun onAction(action: OnboardingAction) {
         when (action) {
-            OnboardingAction.OnGetStarted -> when (state.value.device) {
-                null -> Unit
-                DeviceModelState.UNAVAILABLE -> send(OnboardingEvent.ToUnsupported)
-                else -> {
-                    downloads.startIfNeeded() // flows: Get started → 'Model download starts in the background'
-                    send(OnboardingEvent.ToTypes)
-                }
+            OnboardingAction.OnGetStarted -> if (state.value.device != null) {
+                // flows: Get started → 'Model download starts in the background'
+                if (state.value.device != DeviceModelState.UNAVAILABLE) downloads.startIfNeeded()
+                send(OnboardingEvent.ToReadChoice)
             }
             is OnboardingAction.OnToggleType -> picks.update { it.copy(types = OnboardingRules.toggleType(it.types, action.type)) }
             OnboardingAction.OnTypesNext -> viewModelScope.launch {

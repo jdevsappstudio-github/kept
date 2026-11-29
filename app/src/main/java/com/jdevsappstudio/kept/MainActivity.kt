@@ -16,6 +16,7 @@ import com.jdevsappstudio.kept.core.presentation.KeptAppTheme
 import com.jdevsappstudio.kept.data.settings.SettingsStore
 import com.jdevsappstudio.kept.feature.onboarding.OnboardingGate
 import com.jdevsappstudio.kept.feature.onboarding.OnboardingNavHost
+import com.jdevsappstudio.kept.feature.readmode.PhoneTroubleHost
 import org.koin.android.ext.android.inject
 import com.jdevsappstudio.kept.navigation.KeptNavHost
 import com.jdevsappstudio.kept.navigation.OpenRequest
@@ -44,6 +45,8 @@ class MainActivity : ComponentActivity() {
                     true -> OnboardingNavHost(onFinish = { openSave.value = it })
                     false -> KeptNavHost(openSave = open, onSaveOpened = { openSave.value = null })
                 }
+                // H79: needs the app open; if it happened while closed it shows now.
+                if (onboarding != null) PhoneTroubleHost()
             }
         }
     }

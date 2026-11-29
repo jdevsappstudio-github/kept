@@ -57,11 +57,11 @@ class NeedLookViewModel(
     val state: StateFlow<NeedLookState> = combine(
         library.observeUnread(NeedLookRules.LIMIT),
         queue,
-        settings.cloudHelp,
+        combine(settings.cloudHelp, settings.readMode) { cloud, mode -> cloud to mode },
         reads,
         consent,
-    ) { unread, q, cloudHelp, meter, asking ->
-        val rows = NeedLookRules.rows(unread, cloudHelp)
+    ) { unread, q, (cloudHelp, readMode), meter, asking ->
+        val rows = NeedLookRules.rows(unread, cloudHelp, readMode)
         NeedLookState(
             rows = rows,
             banner = NeedLookRules.banner(q.pause, rows.count { it is NeedLookRow.Pending }),

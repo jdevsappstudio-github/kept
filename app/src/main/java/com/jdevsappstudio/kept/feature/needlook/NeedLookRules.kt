@@ -1,5 +1,6 @@
 package com.jdevsappstudio.kept.feature.needlook
 
+import com.jdevsappstudio.kept.core.model.ReadMode
 import com.jdevsappstudio.kept.core.model.Save
 import com.jdevsappstudio.kept.core.model.SaveSource
 import com.jdevsappstudio.kept.core.model.SaveStatus
@@ -33,20 +34,28 @@ object NeedLookRules {
     const val LIMIT = 300
 
     /** Needs a look first (newest first: what to fix), then the line in reading order (oldest first). */
-    fun rows(unread: List<Save>, cloudHelp: Boolean): List<NeedLookRow> {
+    fun rows(unread: List<Save>, cloudHelp: Boolean, readMode: ReadMode? = null): List<NeedLookRow> {
         val failed = unread.filter { it.status == SaveStatus.NEEDS_LOOK }.sortedByDescending { it.createdAt }
         val line = unread.filter { it.status != SaveStatus.NEEDS_LOOK }
             .sortedWith(compareBy<Save> { it.status != SaveStatus.READING }.thenBy { it.createdAt }.thenBy { it.id })
-        return failed.map { NeedLookRow.Failed(it, failCopy(it.failReason, cloudHelp)) } +
+        return failed.map { NeedLookRow.Failed(it, failCopy(it.failReason, cloudHelp, readMode)) } +
             line.mapIndexed { i, s -> NeedLookRow.Pending(s, ahead = i) }
     }
 
-    fun failCopy(reason: String?, cloudHelp: Boolean): FailCopy =
+    /** With a saved reading choice (H78), 'Read with cloud' isn't offered per save: the choice changes it. */
+    fun failCopy(reason: String?, cloudHelp: Boolean, readMode: ReadMode? = null): FailCopy {
+        val copy = baseCopy(reason, cloudHelp, readMode)
+        return if (readMode == ReadMode.HAND) copy.copy(canRetry = false) else copy
+    }
+
+    private fun baseCopy(reason: String?, cloudHelp: Boolean, readMode: ReadMode?): FailCopy =
         when (ReadFailure.entries.firstOrNull { it.name == reason }) {
             ReadFailure.BLOCKED -> FailCopy("Gemini wouldn’t read this one. You can tag it by hand.", canRetry = false, readWithCloud = false)
             ReadFailure.UNREADABLE -> FailCopy("Kept couldn’t find anything to read in it.", canRetry = true, readWithCloud = false)
             ReadFailure.NO_MODEL ->
-                if (cloudHelp) FailCopy("Not read yet. It can be read with cloud help now.", canRetry = true, readWithCloud = false)
+                if (readMode == ReadMode.PHONE || readMode == ReadMode.HAND) {
+                    FailCopy("This phone couldn’t read it.", canRetry = true, readWithCloud = false)
+                } else if (cloudHelp || readMode == ReadMode.CLOUD) FailCopy("Not read yet. It can be read with cloud help now.", canRetry = true, readWithCloud = false)
                 else FailCopy("This phone can’t read it on its own.", canRetry = false, readWithCloud = true)
             ReadFailure.MODEL_GONE, ReadFailure.NOT_SET_UP ->
                 FailCopy("Reading isn’t working in this version. The save is kept.", canRetry = true, readWithCloud = false)
@@ -61,6 +70,8 @@ object NeedLookRules {
         pause == QueuePause.NEEDS_CONSENT -> "Waiting: cloud help is off"
         pause == QueuePause.NOT_SET_UP -> "Waiting: reading isn’t set up"
         pause == QueuePause.HELD -> "Paused · Resume on Home"
+        pause == QueuePause.PHONE_WAIT -> "Waiting to be read on this phone"
+        pause == QueuePause.BY_HAND -> "Waiting: you tag by hand"
         row.ahead == 0 -> "Next in line"
         else -> "Waiting in line · ${row.ahead} ahead"
     }
@@ -87,6 +98,14 @@ object NeedLookRules {
             QueuePause.NOT_SET_UP -> NeedLookBanner(
                 "Reading isn’t set up",
                 "$saves kept and will be read once this version can reach Gemini.",
+            )
+            QueuePause.PHONE_WAIT -> NeedLookBanner(
+                "Waiting to be read on this phone",
+                "$saves kept. Tag them by hand, or change how Kept reads in Settings, under Privacy and AI.",
+            )
+            QueuePause.BY_HAND -> NeedLookBanner(
+                "You tag saves by hand",
+                "$saves kept and not sent anywhere. Change how Kept reads in Settings, under Privacy and AI.",
             )
             QueuePause.IN_BACKGROUND, QueuePause.NONE, QueuePause.HELD -> null
         }

@@ -9,6 +9,8 @@ import android.util.Log
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.jdevsappstudio.kept.core.model.ReadBy
+import com.jdevsappstudio.kept.core.model.ReadMode
+import com.jdevsappstudio.kept.data.ai.DeviceModelState
 import com.jdevsappstudio.kept.data.ai.CardReader
 import com.jdevsappstudio.kept.data.ai.ReadEngine
 import com.jdevsappstudio.kept.data.ai.ReadFailure
@@ -24,6 +26,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,6 +34,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -39,7 +44,7 @@ import java.io.File
 
 /** Why the queue isn't reading right now (home strip copy). */
 /** Why the queue isn't reading. HELD = the person tapped Pause on Home (in memory only: a restart reads again). */
-enum class QueuePause { NONE, NEEDS_CONSENT, OFFLINE, IN_BACKGROUND, CLOUD_CAP, NOT_SET_UP, HELD }
+enum class QueuePause { NONE, NEEDS_CONSENT, OFFLINE, IN_BACKGROUND, CLOUD_CAP, NOT_SET_UP, HELD, PHONE_WAIT, BY_HAND }
 
 /**
  * One loop, app-scoped (BUILD-SPEC §4). Runs while there is something to read and the route allows it:
@@ -59,6 +64,8 @@ class ReadQueue(
     private val background: BackgroundReads,
     private val sentLog: SentLogLocalDataSource,
     private val scope: CoroutineScope,
+    /** True once the on-device model has finished downloading: reads waiting for it start by themselves. */
+    private val modelReady: Flow<Boolean> = flowOf(false),
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val _pause = MutableStateFlow(QueuePause.NONE)
@@ -78,6 +85,16 @@ class ReadQueue(
         _held.value = on
     }
 
+    /** H79: on-device reading is failing (the popup and Home's line watch this). */
+    val phoneTrouble = PhoneTrouble()
+
+    private val nudges = MutableStateFlow(0)
+
+    /** Runs the loop again now (H79 'Try again'). */
+    fun retry() {
+        nudges.update { it + 1 }
+    }
+
     private var started = false
 
     /** Called once from Application.onCreate; returns at once, all work is on [scope]. */
@@ -89,6 +106,7 @@ class ReadQueue(
             val foreground = withContext(Dispatchers.Main.immediate) {
                 ProcessLifecycleOwner.get().lifecycle.currentStateFlow
             }.map { it.isAtLeast(Lifecycle.State.STARTED) }.distinctUntilChanged().onEach { _foreground.value = it }
+            var batchOver = false // the queue was seen empty: the next waiting save starts a new batch
             combine(
                 store.observeCounts().map { it.pending > 0 }.distinctUntilChanged(),
                 foreground,
@@ -99,11 +117,19 @@ class ReadQueue(
                 ::Trigger,
             )
                 .combine(_held) { t, held -> t.copy(held = held) }
+                .combine(settings.readMode) { t, mode -> t.copy(mode = mode) }
+                .combine(combine(nudges, modelReady) { n, ready -> n to ready }) { t, (n, ready) -> t.copy(nudge = n, modelReady = ready) }
                 // Restart only when an input changes, not on every finished card (that would cut reads short).
                 .distinctUntilChanged()
                 .collectLatest { t ->
                     if (t.foreground) background.clearNotice()
+                    if (t.mode == ReadMode.CLOUD || t.mode == ReadMode.HAND) phoneTrouble.reset()
+                    if (t.pending && batchOver) {
+                        batchOver = false
+                        if (phoneTrouble.newBatch()) settings.setCloudOfferDismissed(false)
+                    }
                     if (!t.pending) {
+                        batchOver = true
                         _pause.value = QueuePause.NONE
                         _held.value = false // nothing left to hold: the next share reads straight away
                         return@collectLatest
@@ -128,6 +154,14 @@ class ReadQueue(
                 ReadRoute.CLOUD -> ReadEngine.CLOUD
                 ReadRoute.OFFLINE -> return pause(QueuePause.OFFLINE)
                 ReadRoute.NEEDS_CONSENT -> return pause(QueuePause.NEEDS_CONSENT)
+                ReadRoute.BY_HAND -> return pause(QueuePause.BY_HAND)
+                ReadRoute.PHONE_WAIT -> {
+                    // Still downloading is not a failure; not there at all is (H79: ask at once).
+                    if (runCatching { reader.deviceModelState() }.getOrNull() == DeviceModelState.UNAVAILABLE) {
+                        phoneTrouble.unavailable()
+                    }
+                    return pause(QueuePause.PHONE_WAIT)
+                }
             }
             if (engine == ReadEngine.CLOUD && quota.left(CloudMeter.READS) <= 0) {
                 return pause(QueuePause.CLOUD_CAP) // saves wait for midnight or an ad (H32/H46/H57)
@@ -148,9 +182,18 @@ class ReadQueue(
             when (val outcome = readOne(save, engine)) {
                 Outcome.Done -> {
                     timeouts = 0
+                    if (engine == ReadEngine.DEVICE) phoneTrouble.reset()
                     if (engine == ReadEngine.CLOUD) quota.use(CloudMeter.READS)
                 }
                 is Outcome.Failed -> {
+                    if (engine == ReadEngine.DEVICE) {
+                        phoneTrouble.failed(save.id, outcome.reason)
+                        // No on-device model at all: this save and the rest keep waiting, not in Needs a look.
+                        if (outcome.reason == ReadFailure.NO_MODEL) {
+                            store.saveFailure(save.id, outcome.reason, save.attempts, retryAt = clock())
+                            return pause(QueuePause.PHONE_WAIT)
+                        }
+                    }
                     val decision = RetryPolicy.decide(outcome.reason, save.attempts, clock())
                     when (decision) {
                         is RetryDecision.Wait -> {
@@ -182,6 +225,9 @@ class ReadQueue(
         val online: Boolean,
         val readsLeft: Boolean,
         val held: Boolean = false,
+        val mode: ReadMode? = null,
+        val nudge: Int = 0,
+        val modelReady: Boolean = false,
     )
 
     private sealed interface Outcome {

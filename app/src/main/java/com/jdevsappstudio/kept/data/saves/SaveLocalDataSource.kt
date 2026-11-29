@@ -50,6 +50,9 @@ interface SaveLocalDataSource {
     /** One read cut short: back to QUEUED, no try counted. */
     suspend fun requeue(id: Long)
 
+    /** H78 / H79: every waiting or failed save (not blocked ones) is due again with fresh tries. */
+    suspend fun requeueUnread()
+
     /** The 320 px list thumbnail, made once before the first read. */
     suspend fun saveThumb(id: Long, path: String)
 

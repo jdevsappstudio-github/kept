@@ -19,8 +19,9 @@ data class HomeReady(val tip: ShareTip, val types: List<SaveType>, val phone: Ph
 @OptIn(ExperimentalCoroutinesApi::class)
 fun homeReady(settings: SettingsStore, deviceModel: suspend () -> DeviceModelState, downloads: DeviceModelDownloads): Flow<HomeReady?> {
     val phone = downloads.state.mapLatest { it to runCatching { deviceModel() }.getOrDefault(DeviceModelState.UNAVAILABLE) }
-    return combine(settings.firstSaveSeen, settings.preferredTypes, settings.shareApps, settings.cloudHelp, phone) { seen, types, apps, cloud, (dl, device) ->
+    val reading = combine(settings.cloudHelp, settings.readMode) { cloud, mode -> cloud to mode }
+    return combine(settings.firstSaveSeen, settings.preferredTypes, settings.shareApps, reading, phone) { seen, types, apps, (cloud, mode), (dl, device) ->
         if (seen) null
-        else HomeReady(OnboardingRules.shareTip(apps), types.ifEmpty { OnboardingRules.DEFAULT_TYPES }, OnboardingRules.phoneLine(device, dl, cloud))
+        else HomeReady(OnboardingRules.shareTip(apps), types.ifEmpty { OnboardingRules.DEFAULT_TYPES }, OnboardingRules.phoneLine(device, dl, cloud, mode))
     }
 }

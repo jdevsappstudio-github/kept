@@ -227,6 +227,11 @@ class FakeSettings : SettingsStore {
     override val cloudHelp = MutableStateFlow(false)
     override suspend fun cloudHelpNow() = cloudHelp.first()
     override suspend fun setCloudHelp(on: Boolean) { cloudHelp.value = on }
+    override val readMode = MutableStateFlow<com.jdevsappstudio.kept.core.model.ReadMode?>(null)
+    override suspend fun readModeNow() = readMode.value
+    override suspend fun setReadMode(mode: com.jdevsappstudio.kept.core.model.ReadMode) { readMode.value = mode }
+    override val cloudOfferDismissed = MutableStateFlow(false)
+    override suspend fun setCloudOfferDismissed(dismissed: Boolean) { cloudOfferDismissed.value = dismissed }
     override val listLayout = MutableStateFlow(ListLayout.ROWS)
     override suspend fun setListLayout(layout: ListLayout) { listLayout.value = layout }
     override suspend fun claimNotificationAsk() = false

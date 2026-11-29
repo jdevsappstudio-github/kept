@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -26,7 +27,7 @@ import com.jdevsappstudio.kept.core.presentation.KeptSnackbarHost
 import com.jdevsappstudio.kept.core.presentation.ObserveAsEvents
 import com.jdevsappstudio.kept.feature.sent.SentRoot
 import com.jdevsappstudio.kept.feature.settings.PrivacyRoot
-import com.jdevsappstudio.kept.feature.settings.UnsupportedRoot
+import com.jdevsappstudio.kept.feature.readmode.ReadChoiceRoot
 import com.jdevsappstudio.kept.navigation.ObAppsRoute
 import com.jdevsappstudio.kept.navigation.ObCardRoute
 import com.jdevsappstudio.kept.navigation.ObFirstRoute
@@ -35,7 +36,7 @@ import com.jdevsappstudio.kept.navigation.OpenRequest
 import com.jdevsappstudio.kept.navigation.PrivacyRoute
 import com.jdevsappstudio.kept.navigation.PromiseRoute
 import com.jdevsappstudio.kept.navigation.SentRoute
-import com.jdevsappstudio.kept.navigation.UnsupportedRoute
+import com.jdevsappstudio.kept.navigation.ReadChoiceRoute
 import java.util.UUID
 import org.koin.androidx.compose.koinViewModel
 
@@ -56,8 +57,7 @@ fun OnboardingNavHost(onFinish: (OpenRequest?) -> Unit, nav: NavHostController =
     }
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
-            OnboardingEvent.ToUnsupported -> nav.navigate(UnsupportedRoute)
-            OnboardingEvent.ToTypes -> nav.navigate(ObTypesRoute) { launchSingleTop = true }
+            OnboardingEvent.ToReadChoice -> nav.navigate(ReadChoiceRoute) { launchSingleTop = true }
             OnboardingEvent.ToApps -> nav.navigate(ObAppsRoute) { launchSingleTop = true }
             OnboardingEvent.ToFirst -> nav.navigate(ObFirstRoute) { launchSingleTop = true }
             OnboardingEvent.LaunchPicker -> picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -80,7 +80,7 @@ fun OnboardingNavHost(onFinish: (OpenRequest?) -> Unit, nav: NavHostController =
         NavHost(nav, startDestination = PromiseRoute, modifier = Modifier.padding(PaddingValues(bottom = inner.calculateBottomPadding()))) {
             composable<PromiseRoute> { PromiseScreen(state, onAction) }
             composable<ObTypesRoute> {
-                // B1 has no back arrow: system back returns to the promise (or k-unsupported on a no-Nano phone).
+                // B1 has no back arrow: system back returns to the reading choice.
                 TypesScreen(state, onAction)
             }
             composable<ObAppsRoute> { AppsScreen(state, onAction) }
@@ -102,16 +102,19 @@ fun OnboardingNavHost(onFinish: (OpenRequest?) -> Unit, nav: NavHostController =
                 PrivacyRoot(
                     onBack = { nav.popBackStack() },
                     onSent = { nav.navigate(SentRoute()) },
-                    onUnsupported = { nav.navigate(UnsupportedRoute) },
+                    onReadChoice = { nav.navigate(ReadChoiceRoute) },
                     onDeleted = { nav.popBackStack() },
                 )
             }
             composable<SentRoute> { SentRoot(onBack = { nav.popBackStack() }) }
-            // k-unsupported's choice comes before any question (review-product #1); either answer goes on to B1.
-            composable<UnsupportedRoute> {
-                UnsupportedRoot(
+            // The reading choice comes before any question (H76). From How Kept uses AI it just goes back there.
+            composable<ReadChoiceRoute> {
+                ReadChoiceRoot(
                     onBack = { nav.popBackStack() },
-                    onDone = { nav.navigate(ObTypesRoute) { popUpTo<UnsupportedRoute> { inclusive = true } } },
+                    onDone = {
+                        if (nav.previousBackStackEntry?.destination?.hasRoute<PrivacyRoute>() == true) nav.popBackStack()
+                        else nav.navigate(ObTypesRoute) { launchSingleTop = true }
+                    },
                 )
             }
         }

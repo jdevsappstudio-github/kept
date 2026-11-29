@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.jdevsappstudio.kept.feature.onboarding.PhoneLine
+import com.jdevsappstudio.kept.feature.readmode.ReadChoiceCopy
 import com.jdevsappstudio.kept.feature.onboarding.icon
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -112,7 +113,7 @@ fun HomeRoot(
     onSettings: () -> Unit,
     onNeedLook: () -> Unit,
     onModel: () -> Unit = {},
-    onUnsupported: () -> Unit = {},
+    onReadChoice: () -> Unit = {},
     viewModel: HomeViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -136,7 +137,7 @@ fun HomeRoot(
             HomeAction.OnNeedLookClick -> onNeedLook()
             is HomeAction.OnPhoneLineClick -> when (action.target) {
                 PhoneLine.Target.MODEL -> onModel()
-                PhoneLine.Target.UNSUPPORTED -> onUnsupported()
+                PhoneLine.Target.READ_CHOICE -> onReadChoice()
             }
             else -> viewModel.onAction(action)
         }
@@ -228,6 +229,7 @@ private fun StatusLines(lines: List<HomeLine>, examples: Int, onAction: (HomeAct
                 is HomeLine.Waiting -> "${line.count} waiting · ${HomeLines.waitReason(line.pause)}" to Kept.colors.wait
                 is HomeLine.NeedLook -> (if (line.count == 1) "1 needs a look" else "${line.count} need a look") to Kept.colors.wait
                 is HomeLine.ReadsLeft -> "${line.left} of ${line.total} cloud reads left today" to Kept.colors.cloud
+                HomeLine.PhoneFailed -> ReadChoiceCopy.TROUBLE_LINE to Kept.colors.wait
             }
             // Waiting saves are listed on Needs a look too (k-failed-cloud), so both lines open it.
             val tap = if (line is HomeLine.NeedLook || line is HomeLine.Waiting) Modifier.clickable(role = Role.Button) { onAction(HomeAction.OnNeedLookClick) } else Modifier
@@ -237,7 +239,15 @@ private fun StatusLines(lines: List<HomeLine>, examples: Int, onAction: (HomeAct
                 line is HomeLine.Waiting && line.pause == QueuePause.HELD -> "Resume" to true
                 else -> null
             }
-            if (link == null) {
+            if (line == HomeLine.PhoneFailed) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(text, style = MaterialTheme.typography.labelMedium, color = color, modifier = Modifier.weight(1f, fill = false))
+                    Text(" · ", style = MaterialTheme.typography.labelMedium, color = color)
+                    StatusLink(ReadChoiceCopy.TROUBLE_SWITCH, ReadChoiceCopy.TROUBLE_SWITCH) {
+                        onAction(HomeAction.OnReopenCloudOffer)
+                    }
+                }
+            } else if (link == null) {
                 Text(text, style = MaterialTheme.typography.labelMedium, color = color, modifier = tap.heightIn(min = 24.dp))
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {

@@ -5,7 +5,7 @@ import com.jdevsappstudio.kept.feature.settings.AppearanceRoot
 import com.jdevsappstudio.kept.feature.settings.LicencesScreen
 import com.jdevsappstudio.kept.feature.settings.PrivacyRoot
 import com.jdevsappstudio.kept.feature.settings.SettingsRoot
-import com.jdevsappstudio.kept.feature.settings.UnsupportedRoot
+import com.jdevsappstudio.kept.feature.readmode.ReadChoiceRoot
 import com.jdevsappstudio.kept.feature.onboarding.ModelRoot
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -105,7 +105,7 @@ fun KeptNavHost(openSave: OpenRequest?, onSaveOpened: () -> Unit, nav: NavHostCo
                     onSettings = { nav.navigate(SettingsRoute) },
                     onNeedLook = { nav.navigate(NeedLookRoute) },
                     onModel = { nav.navigate(ModelRoute) },
-                    onUnsupported = { nav.navigate(UnsupportedRoute) },
+                    onReadChoice = { nav.navigate(ReadChoiceRoute) },
                 )
             }
             composable<SearchRoute> {
@@ -245,17 +245,16 @@ fun KeptNavHost(openSave: OpenRequest?, onSaveOpened: () -> Unit, nav: NavHostCo
                 PrivacyRoot(
                     onBack = { nav.popBackStack() },
                     onSent = { nav.navigate(SentRoute()) },
-                    onUnsupported = { nav.navigate(UnsupportedRoute) },
+                    onReadChoice = { nav.navigate(ReadChoiceRoute) },
                     // H69: after Delete everything, the empty Home (its snackbar says so).
                     onDeleted = { nav.popBackStack(HomeRoute, inclusive = false) },
-                    onModel = { nav.navigate(ModelRoute) },
                 )
             }
-            composable<UnsupportedRoute> { UnsupportedRoot(onBack = { nav.popBackStack() }) }
+            composable<ReadChoiceRoute> { ReadChoiceRoot(onBack = { nav.popBackStack() }) }
             composable<ModelRoute> {
                 ModelRoot(
                     onBack = { nav.popBackStack() },
-                    onReadWithCloud = { nav.navigate(UnsupportedRoute) { popUpTo<ModelRoute> { inclusive = true } } },
+                    onReadWithCloud = { nav.navigate(ReadChoiceRoute) { popUpTo<ModelRoute> { inclusive = true } } },
                 )
             }
             composable<AboutRoute> { AboutScreen(onBack = { nav.popBackStack() }, onLicences = { nav.navigate(LicencesRoute) }) }

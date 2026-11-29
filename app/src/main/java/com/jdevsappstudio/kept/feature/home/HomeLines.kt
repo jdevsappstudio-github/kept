@@ -22,6 +22,9 @@ sealed interface HomeLine {
     /** '2 need a look' → k-failed. */
     data class NeedLook(val count: Int) : HomeLine
 
+    /** H79 after 'Not now': on-device reading is still failing. 'Switch to cloud' reopens the popup. */
+    data object PhoneFailed : HomeLine
+
     /** '3 of 100 cloud reads left today' on a cloud-reading phone, only when low. */
     data class ReadsLeft(val left: Int, val total: Int) : HomeLine
 }
@@ -40,12 +43,14 @@ object HomeLines {
         QueuePause.NOT_SET_UP -> "reading isn't set up"
         QueuePause.NONE -> "trying again soon"
         QueuePause.HELD -> "paused"
+        QueuePause.PHONE_WAIT -> "waiting to be read on this phone"
+        QueuePause.BY_HAND -> "tag by hand, or change how Kept reads"
     }
 
     fun readsWith(route: ReadRoute?, cloudHelp: Boolean): ReadsWith = when (route) {
         ReadRoute.DEVICE -> ReadsWith.DEVICE
         ReadRoute.CLOUD, ReadRoute.OFFLINE -> ReadsWith.CLOUD
-        ReadRoute.NEEDS_CONSENT -> ReadsWith.UNKNOWN
+        ReadRoute.NEEDS_CONSENT, ReadRoute.PHONE_WAIT, ReadRoute.BY_HAND -> ReadsWith.UNKNOWN
         null -> if (cloudHelp) ReadsWith.CLOUD else ReadsWith.UNKNOWN
     }
 
@@ -66,6 +71,7 @@ object HomeLines {
         pause: QueuePause,
         cloudHelp: Boolean,
         reads: MeterView?,
+        phoneFailed: Boolean = false,
     ): List<HomeLine> = buildList {
         val with = readsWith(route, cloudHelp)
         if (counts.pending > 0) {
@@ -78,6 +84,7 @@ object HomeLines {
             }
         }
         if (counts.needsLook > 0) add(HomeLine.NeedLook(counts.needsLook))
+        if (phoneFailed) add(HomeLine.PhoneFailed)
         if (reads != null && with == ReadsWith.CLOUD && reads.showCounter && !reads.isOut) {
             add(HomeLine.ReadsLeft(reads.left, reads.total))
         }

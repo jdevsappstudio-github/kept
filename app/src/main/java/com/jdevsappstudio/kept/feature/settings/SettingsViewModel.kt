@@ -46,9 +46,10 @@ class SettingsViewModel(
     private val device: Flow<DeviceModelState?> = flow<DeviceModelState?> { emit(deviceModel()) }.onStart { emit(null) }
 
     val state: StateFlow<SettingsState> = combine(
-        settings.themeMode, settings.readingUpdates, settings.cloudHelp, device,
-    ) { mode, updates, cloudHelp, model ->
-        SettingsState(mode, updates, SettingsCopy.privacyLine(model, cloudHelp), loaded = true)
+        settings.themeMode, settings.readingUpdates,
+        combine(settings.cloudHelp, settings.readMode) { cloud, read -> cloud to read }, device,
+    ) { mode, updates, (cloudHelp, readMode), model ->
+        SettingsState(mode, updates, SettingsCopy.privacyLine(model, cloudHelp, readMode), loaded = true)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsState())
 
     /** Navigation, the email and the permission ask are handled by the Root. */

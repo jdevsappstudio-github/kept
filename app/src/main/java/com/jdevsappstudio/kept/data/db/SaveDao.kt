@@ -64,6 +64,23 @@ abstract class SaveDao {
     @Query("UPDATE saves SET status = 'QUEUED' WHERE id = :id AND status = 'READING'")
     abstract suspend fun requeue(id: Long)
 
+    /** A new reader or 'Try again' (H79): waiting saves are due now, with fresh tries. */
+    @Query("UPDATE saves SET attempts = 0, nextAttemptAt = 0 WHERE status = 'QUEUED' AND deletedAt IS NULL")
+    protected abstract suspend fun makeQueuedDue()
+
+    /** ...and given-up ones go back in line. A blocked save is never re-sent. */
+    @Query(
+        "UPDATE saves SET status = 'QUEUED', attempts = 0, nextAttemptAt = 0, failReason = NULL " +
+            "WHERE status = 'NEEDS_LOOK' AND deletedAt IS NULL AND IFNULL(failReason, '') != 'BLOCKED'",
+    )
+    protected abstract suspend fun requeueFailed()
+
+    @Transaction
+    open suspend fun requeueUnread() {
+        makeQueuedDue()
+        requeueFailed()
+    }
+
     /** Process death: rows caught mid-read go back to the queue. */
     @Query("UPDATE saves SET status = 'QUEUED' WHERE status = 'READING'")
     abstract suspend fun requeueInterrupted(): Int

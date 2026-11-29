@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.jdevsappstudio.kept.core.model.ListLayout
+import com.jdevsappstudio.kept.core.model.ReadMode
 import com.jdevsappstudio.kept.core.model.SaveType
 import com.jdevsappstudio.kept.core.model.ShareApp
 import com.jdevsappstudio.kept.core.model.ThemeMode
@@ -23,6 +24,15 @@ interface SettingsStore {
     val cloudHelp: Flow<Boolean>
     suspend fun cloudHelpNow(): Boolean
     suspend fun setCloudHelp(on: Boolean)
+
+    /** H78: how saves are read; null until the person picks. Cloud help never changes it. */
+    val readMode: Flow<ReadMode?>
+    suspend fun readModeNow(): ReadMode?
+    suspend fun setReadMode(mode: ReadMode)
+
+    /** H79: 'Not now' on the on-device failure popup, until the next batch that fails. */
+    val cloudOfferDismissed: Flow<Boolean>
+    suspend fun setCloudOfferDismissed(dismissed: Boolean)
 
     /** H50: rows (default) or grid, one choice for every save list. */
     val listLayout: Flow<ListLayout>
@@ -89,6 +99,23 @@ class DataStoreSettingsStore(private val context: Context) : SettingsStore {
 
     override suspend fun setCloudHelp(on: Boolean) {
         context.settings.edit { it[CLOUD_HELP] = on }
+    }
+
+    override val readMode: Flow<ReadMode?> = context.settings.data
+        .map { p -> ReadMode.entries.firstOrNull { it.name == p[READ_MODE] } }
+        .distinctUntilChanged()
+
+    override suspend fun readModeNow(): ReadMode? = readMode.first()
+
+    override suspend fun setReadMode(mode: ReadMode) {
+        context.settings.edit { it[READ_MODE] = mode.name }
+    }
+
+    override val cloudOfferDismissed: Flow<Boolean> =
+        context.settings.data.map { it[CLOUD_OFFER_DISMISSED] ?: false }.distinctUntilChanged()
+
+    override suspend fun setCloudOfferDismissed(dismissed: Boolean) {
+        context.settings.edit { it[CLOUD_OFFER_DISMISSED] = dismissed }
     }
 
     override val listLayout: Flow<ListLayout> = context.settings.data
@@ -194,6 +221,8 @@ class DataStoreSettingsStore(private val context: Context) : SettingsStore {
         const val RECENT_SEP = "\n"
         val NOTIF_ASKED = booleanPreferencesKey("notifications_asked")
         val CLOUD_HELP = booleanPreferencesKey("cloud_help")
+        val READ_MODE = stringPreferencesKey("read_mode")
+        val CLOUD_OFFER_DISMISSED = booleanPreferencesKey("cloud_offer_dismissed")
         val LIST_LAYOUT = stringPreferencesKey("list_layout")
     }
 }

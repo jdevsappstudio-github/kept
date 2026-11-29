@@ -8,13 +8,12 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isTrue
 import com.jdevsappstudio.kept.core.model.QueueCounts
+import com.jdevsappstudio.kept.core.model.ReadMode
 import com.jdevsappstudio.kept.core.model.SaveStatus
 import com.jdevsappstudio.kept.core.model.ThemeMode
 import com.jdevsappstudio.kept.core.presentation.UiText
 import com.jdevsappstudio.kept.data.ai.DeviceModelState
 import com.jdevsappstudio.kept.data.ask.FakeSentLog
-import com.jdevsappstudio.kept.data.quota.CloudMeter
-import com.jdevsappstudio.kept.data.quota.MeterView
 import com.jdevsappstudio.kept.core.model.SentKind
 import com.jdevsappstudio.kept.feature.library.FakeLibrary
 import com.jdevsappstudio.kept.feature.library.FakeSettings
@@ -32,26 +31,31 @@ import org.junit.jupiter.api.extension.ExtendWith
 class SettingsCopyTest {
 
     @Test
-    fun `privacy line says where saves are read and whether cloud help is on`() {
-        assertThat(SettingsCopy.privacyLine(DeviceModelState.AVAILABLE, false)).isEqualTo("On this phone · Cloud help off")
-        assertThat(SettingsCopy.privacyLine(DeviceModelState.UNAVAILABLE, true)).isEqualTo("Read in the cloud · Cloud help on")
-        assertThat(SettingsCopy.privacyLine(DeviceModelState.UNAVAILABLE, false)).isEqualTo("No AI on this phone · Cloud help off")
+    fun `privacy line says how saves are read and whether cloud help is on`() {
+        assertThat(SettingsCopy.privacyLine(DeviceModelState.AVAILABLE, false)).isEqualTo("Reads on this phone · Cloud help off")
+        assertThat(SettingsCopy.privacyLine(DeviceModelState.UNAVAILABLE, true)).isEqualTo("Reads in the cloud · Cloud help on")
+        assertThat(SettingsCopy.privacyLine(DeviceModelState.UNAVAILABLE, false)).isEqualTo("Reading not chosen · Cloud help off")
+        assertThat(SettingsCopy.privacyLine(DeviceModelState.AVAILABLE, true, ReadMode.HAND)).isEqualTo("You tag by hand · Cloud help on")
         assertThat(SettingsCopy.privacyLine(null, false)).isEqualTo("Checking this phone · Cloud help off")
     }
 
     @Test
-    fun `only a phone without Nano opens k-unsupported`() {
-        assertThat(SettingsCopy.readingRow(DeviceModelState.AVAILABLE, false).opensUnsupported).isFalse()
-        assertThat(SettingsCopy.readingRow(DeviceModelState.DOWNLOADING, true).opensUnsupported).isFalse()
-        assertThat(SettingsCopy.readingRow(null, true).opensUnsupported).isFalse()
-        assertThat(SettingsCopy.readingRow(DeviceModelState.UNAVAILABLE, false).opensUnsupported).isTrue()
+    fun `the reading row shows the saved choice over what the phone can do`() {
+        assertThat(SettingsCopy.readingRow(DeviceModelState.AVAILABLE, false).title).isEqualTo("On this phone · ready")
         assertThat(SettingsCopy.readingRow(DeviceModelState.UNAVAILABLE, true).title).isEqualTo("In the cloud")
+        assertThat(SettingsCopy.readingRow(DeviceModelState.AVAILABLE, false, ReadMode.CLOUD).title).isEqualTo("In the cloud")
+        assertThat(SettingsCopy.readingRow(DeviceModelState.UNAVAILABLE, true, ReadMode.PHONE).title)
+            .isEqualTo("On this phone · not available")
+        assertThat(SettingsCopy.readingRow(DeviceModelState.AVAILABLE, true, ReadMode.HAND).title).isEqualTo("By hand")
     }
 
     @Test
-    fun `cloud help names images only where it sends them`() {
+    fun `cloud help names images only where it still reads saves`() {
         assertThat(SettingsCopy.cloudHelpBody(DeviceModelState.AVAILABLE)).contains("never images")
         assertThat(SettingsCopy.cloudHelpBody(DeviceModelState.UNAVAILABLE)).contains("images too")
+        assertThat(SettingsCopy.cloudHelpBody(DeviceModelState.UNAVAILABLE, ReadMode.CLOUD)).contains("never images")
+        assertThat(SettingsCopy.cloudFootnote(ReadMode.CLOUD)).contains("still read in the cloud")
+        assertThat(SettingsCopy.cloudFootnote(ReadMode.PHONE)).doesNotContain("still read in the cloud")
     }
 
     @Test
@@ -63,15 +67,6 @@ class SettingsCopyTest {
         assertThat(SettingsCopy.deleteBody(1)).contains("Your 1 save and its image")
         assertThat(SettingsCopy.deleteBody(0)).doesNotContain("0 saves")
         assertThat(SettingsCopy.deleteBody(3)).contains("Settings stay")
-    }
-
-    @Test
-    fun `k-unsupported shows today's limits from the quota`() {
-        val reads = MeterView(CloudMeter.READS, used = 3, bonus = 0, limit = 100, perAd = 0)
-        val answers = MeterView(CloudMeter.ANSWERS, used = 0, bonus = 0, limit = 20, perAd = 0)
-        val line = SettingsCopy.unsupportedLimits(reads, answers)
-        assertThat(line).contains("100 saves read a day")
-        assertThat(line).contains("20 a day")
     }
 
     @Test
@@ -101,7 +96,7 @@ class SettingsViewModelTest {
         vm.onAction(SettingsAction.OnReadingUpdatesChange(false))
         assertThat(settings.themeMode.value).isEqualTo(ThemeMode.DARK)
         assertThat(vm.state.value.readingUpdates).isFalse()
-        assertThat(vm.state.value.privacyLine).isEqualTo("No AI on this phone · Cloud help off")
+        assertThat(vm.state.value.privacyLine).isEqualTo("Reading not chosen · Cloud help off")
     }
 }
 
@@ -175,18 +170,6 @@ class PrivacyViewModelTest {
         assertThat(wiped).isEqualTo(1)
         assertThat((snackbars.next().text as UiText.Dynamic).value).isEqualTo(SettingsCopy.DELETE_DONE)
         assertThat(vm.events.first()).isEqualTo(PrivacyEvent.Deleted)
-    }
-
-    @Test
-    fun `k-unsupported buttons set cloud help and close`() = runTest {
-        val vm = vm()
-        keepActive(vm.state)
-        vm.onAction(PrivacyAction.OnReadWithCloud)
-        assertThat(settings.cloudHelp.value).isTrue()
-        assertThat(vm.events.first()).isEqualTo(PrivacyEvent.Close)
-        vm.onAction(PrivacyAction.OnTagByHand)
-        assertThat(settings.cloudHelp.value).isFalse()
-        assertThat(vm.events.first()).isEqualTo(PrivacyEvent.Close)
     }
 
 }

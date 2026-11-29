@@ -79,6 +79,8 @@ class RoomSaveDataSource(
 
     override suspend fun requeue(id: Long) = dao.requeue(id)
 
+    override suspend fun requeueUnread() = dao.requeueUnread()
+
     override suspend fun saveThumb(id: Long, path: String) = dao.setThumb(id, path)
 
     override suspend fun saveCard(id: Long, card: CardDraft, readBy: ReadBy, model: String?, now: Long) {

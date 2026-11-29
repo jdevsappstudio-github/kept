@@ -52,7 +52,9 @@ import com.jdevsappstudio.kept.core.designsystem.VSpace
 import com.jdevsappstudio.kept.core.model.ThemeMode
 import com.jdevsappstudio.kept.core.presentation.findActivity
 import com.jdevsappstudio.kept.core.presentation.openEmail
+import com.jdevsappstudio.kept.data.ai.DebugReadingFlags
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 
 /** Android lets Kept post: app notifications on and, on 13+, the runtime permission granted. */
 private fun Context.notificationsAllowed(): Boolean =
@@ -86,7 +88,16 @@ fun SettingsRoot(
                 context.findActivity()?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == false -> blocked = true
         }
     }
-    SettingsScreen(state, notificationsAllowed = allowed) { action ->
+    val debugFlags: DebugReadingFlags? = if (BuildConfig.DEBUG) koinInject<DebugReadingFlags>() else null
+    var pretend by remember { mutableStateOf(debugFlags?.pretendOnDeviceReady == true) }
+    SettingsScreen(
+        state, notificationsAllowed = allowed,
+        pretendOnDevice = pretend,
+        onPretendOnDevice = {
+            debugFlags?.pretendOnDeviceReady = it
+            pretend = it
+        },
+    ) { action ->
         when (action) {
             SettingsAction.OnBack -> onBack()
             SettingsAction.OnAppearanceClick -> onAppearance()
@@ -126,7 +137,13 @@ fun SettingsRoot(
 
 /** k-settings (H68): no Rate Kept, no Ad privacy, no Pro rows in the MVP. */
 @Composable
-fun SettingsScreen(state: SettingsState, notificationsAllowed: Boolean, onAction: (SettingsAction) -> Unit) {
+fun SettingsScreen(
+    state: SettingsState,
+    notificationsAllowed: Boolean,
+    pretendOnDevice: Boolean = false,
+    onPretendOnDevice: (Boolean) -> Unit = {},
+    onAction: (SettingsAction) -> Unit,
+) {
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
         KeptTopBar("Settings", onBack = { onAction(SettingsAction.OnBack) })
         Column(
@@ -164,6 +181,11 @@ fun SettingsScreen(state: SettingsState, notificationsAllowed: Boolean, onAction
                     NavRow(Icons.Outlined.Info, "Replay onboarding", "Shows the first run again; saves stay") {
                         onAction(SettingsAction.OnReplayOnboarding)
                     }
+                    RowDivider()
+                    SwitchRow(
+                        Icons.Outlined.Info, "Pretend on-device is ready", "Reads stay real, so they fail without Nano",
+                        checked = pretendOnDevice, onCheckedChange = onPretendOnDevice,
+                    )
                 }
             }
         }

@@ -109,6 +109,8 @@ sealed interface HomeAction {
     data class OnPhoneLineClick(val target: PhoneLine.Target) : HomeAction
     /** 'Reading 12 of 64 · Pause' (10 or more) and '52 waiting · paused · Resume'. */
     data class SetPaused(val paused: Boolean) : HomeAction
+    /** H79 Home line 'Switch to cloud': shows the popup again, which says what switching sends. */
+    data object OnReopenCloudOffer : HomeAction
     /** Debug panel only: checks delete + the app-wide Undo snackbar on a real library. */
     data object DebugDeleteHero : HomeAction
 }
@@ -136,6 +138,8 @@ class HomeViewModel(
     private val examples: ExampleSaves = ExampleSaves.NONE,
     /** ReadQueue.hold in the app. */
     private val holdReading: (Boolean) -> Unit = {},
+    /** ReadQueue.phoneTrouble.failing in the app. */
+    phoneFailing: Flow<Boolean> = flowOf(false),
     clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
@@ -143,11 +147,12 @@ class HomeViewModel(
         queue.scanBatch(),
         settings.cloudHelp,
         reads,
-    ) { (q, batch), cloudHelp, meter ->
+        combine(phoneFailing, settings.cloudOfferDismissed) { failing, notNow -> failing && notNow },
+    ) { (q, batch), cloudHelp, meter, phoneFailed ->
         Status(
             q = q, cloudHelp = cloudHelp,
             readsWith = HomeLines.readsWith(q.route, cloudHelp),
-            lines = HomeLines.lines(q.counts, batch, q.route, q.pause, cloudHelp, meter),
+            lines = HomeLines.lines(q.counts, batch, q.route, q.pause, cloudHelp, meter, phoneFailed),
         )
     }
 
@@ -207,6 +212,7 @@ class HomeViewModel(
                 }
             }
             is HomeAction.SetPaused -> holdReading(action.paused)
+            HomeAction.OnReopenCloudOffer -> viewModelScope.launch { settings.setCloudOfferDismissed(false) }
             HomeAction.OnTryExamples -> viewModelScope.launch { examples.add() }
             HomeAction.OnClearExamples -> {
                 val ids = state.value.examples.takeIf { it.isNotEmpty() } ?: return

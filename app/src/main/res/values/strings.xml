@@ -21,6 +21,8 @@
     <string name="share_route_reads_out">Kept. Today\'s cloud reads are used up, so it\'s read after midnight.</string>
     <string name="share_route_offline">Kept. Read when you\'re back online.</string>
     <string name="share_route_consent">Saved on this phone. Open Kept to choose how it\'s read.</string>
+    <string name="share_route_phone_wait">Kept. It waits to be read on this phone.</string>
+    <string name="share_route_hand">Kept. Open it to add a title and tags.</string>
     <string name="share_already_body">Nothing was added twice.</string>
     <string name="share_note_text">Kept can\'t read plain text yet. It\'s saved as a note you can search.</string>
     <string name="share_note_big">That image is over 20 MB, so it\'s saved as a note.</string>

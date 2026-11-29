@@ -33,8 +33,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object SettingsRoute
 @Serializable data object AppearanceRoute
 @Serializable data object PrivacyRoute
-/** k-unsupported: no Nano on this phone (H69). */
-@Serializable data object UnsupportedRoute
+/** 'How should Kept read your saves?' (H76, H78). */
+@Serializable data object ReadChoiceRoute
 @Serializable data object AboutRoute
 @Serializable data object LicencesRoute
 @Serializable data object NeedLookRoute

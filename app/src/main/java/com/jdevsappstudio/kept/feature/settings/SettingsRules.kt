@@ -1,17 +1,16 @@
 package com.jdevsappstudio.kept.feature.settings
 
+import com.jdevsappstudio.kept.core.model.ReadMode
 import com.jdevsappstudio.kept.core.model.ThemeMode
 import com.jdevsappstudio.kept.data.ai.DeviceModelState
-import com.jdevsappstudio.kept.data.quota.MeterView
 import com.jdevsappstudio.kept.feature.ask.ReportEmail
+import com.jdevsappstudio.kept.feature.readmode.canReadHere
+import com.jdevsappstudio.kept.feature.readmode.effectiveReadMode
 
-/**
- * The 'Reading your saves' row on k-privacy. [opensUnsupported]: tapping it opens k-unsupported (no Nano, H69);
- * [opensModel]: k-model while the phone's AI is getting ready (H70).
- */
-data class ReadingRowCopy(val title: String, val body: String, val opensUnsupported: Boolean, val opensModel: Boolean = false)
+/** The 'How Kept reads' row on k-privacy; a tap opens the reading choice (H78). */
+data class ReadingRowCopy(val title: String, val body: String)
 
-/** Copy for k-settings, k-appearance, k-privacy, k-unsupported and About (H68, H69). Pure, so it is JVM-tested. */
+/** Copy for k-settings, k-appearance, k-privacy and About (H68, H69). Pure, so it is JVM-tested. */
 object SettingsCopy {
     const val REPO_URL = "https://github.com/jdevsappstudio-github/kept"
     const val PRIVACY_URL = "https://jdevsappstudio.com/kept/privacy-policy.html"
@@ -23,55 +22,47 @@ object SettingsCopy {
     const val NOTIF_BLOCKED_BODY = "Turn them on in Android's settings to hear when saves wait to be read."
     const val NOTIF_BLOCKED_OPEN = "Open notification settings"
 
-    const val CLOUD_FOOTNOTE =
-        "Off = nothing is sent; Ask asks first. Google uses it only to answer, not to improve its products."
+    fun cloudFootnote(readMode: ReadMode?): String =
+        (if (readMode == ReadMode.CLOUD) "Off = Ask asks first. Saves are still read in the cloud (How Kept reads)."
+        else "Off = Cloud help sends nothing; Ask asks first.") + " Google uses it only to answer, not to improve its products."
     const val PRIVACY_FOOTNOTE =
         "No Kept account, no Kept servers. Saves stay on this phone. Gemini (when used) sees only what is listed here."
 
     const val DELETE_TITLE = "Delete everything?"
     const val DELETE_DONE = "Everything deleted"
 
-    const val UNSUPPORTED_TITLE = "Reads with Gemini in the cloud"
-    /** H72: one visible line; the full text is behind 'What's sent?' ([UNSUPPORTED_DETAILS] + [unsupportedLimits]). */
-    fun unsupportedBody(reads: MeterView?): String =
-        "Your saves go to Google to be read." + (reads?.let { " Free: ${it.limit} a day." } ?: "")
-    const val UNSUPPORTED_DETAILS =
-        "No on-device AI (Gemini Nano) here, so Kept sends the screenshot images and text of your saves to Google Gemini " +
-            "to be read. Screenshots can hold private details: messages, addresses, codes."
-    const val UNSUPPORTED_HAND = "By hand, nothing leaves the phone."
-    /** H73: bold parts of the body and hand lines. */
-    fun unsupportedBodyBold(reads: MeterView?): String? = reads?.let { "Free: ${it.limit} a day." }
-    const val UNSUPPORTED_HAND_BOLD = "nothing leaves the phone"
-
     fun appearanceLine(mode: ThemeMode) = "${mode.label} mode"
 
     /** Hub subtitle under 'Privacy and AI'. Null device = still checking. */
-    fun privacyLine(device: DeviceModelState?, cloudHelp: Boolean): String {
-        val where = when (device) {
-            null -> "Checking this phone"
-            DeviceModelState.AVAILABLE -> "On this phone"
-            DeviceModelState.DOWNLOADABLE, DeviceModelState.DOWNLOADING -> "Phone AI getting ready"
-            DeviceModelState.UNAVAILABLE -> if (cloudHelp) "Read in the cloud" else "No AI on this phone"
+    fun privacyLine(device: DeviceModelState?, cloudHelp: Boolean, readMode: ReadMode? = null): String {
+        val where = if (device == null) "Checking this phone" else when (effectiveReadMode(readMode, device, cloudHelp)) {
+            ReadMode.PHONE -> "Reads on this phone"
+            ReadMode.CLOUD -> "Reads in the cloud"
+            ReadMode.HAND -> "You tag by hand"
+            null -> "Reading not chosen"
         }
         return "$where · Cloud help ${if (cloudHelp) "on" else "off"}"
     }
 
-    fun readingRow(device: DeviceModelState?, cloudHelp: Boolean): ReadingRowCopy = when (device) {
-        null -> ReadingRowCopy("Checking this phone", "Looking for on-device AI.", opensUnsupported = false)
-        DeviceModelState.AVAILABLE -> ReadingRowCopy("On this phone · ready", "Gemini Nano reads every save here.", false)
-        DeviceModelState.DOWNLOADABLE, DeviceModelState.DOWNLOADING -> ReadingRowCopy(
-            "On this phone · getting ready", "Android is downloading the phone's AI. Saves wait in line.", false, opensModel = true,
-        )
-        DeviceModelState.UNAVAILABLE -> if (cloudHelp) {
-            ReadingRowCopy("In the cloud", "No AI on this phone, so Gemini in the cloud reads your saves, images too.", true)
-        } else {
-            ReadingRowCopy("No AI on this phone", "Saves wait until Cloud help is on, or you tag them by hand.", true)
+    fun readingRow(device: DeviceModelState?, cloudHelp: Boolean, readMode: ReadMode? = null): ReadingRowCopy {
+        if (device == null) return ReadingRowCopy("Checking this phone", "Looking for on-device AI.")
+        return when (effectiveReadMode(readMode, device, cloudHelp)) {
+            ReadMode.PHONE -> when {
+                device == DeviceModelState.AVAILABLE -> ReadingRowCopy("On this phone · ready", "Gemini Nano reads every save here.")
+                device.canReadHere -> ReadingRowCopy(
+                    "On this phone · getting ready", "Android is downloading the phone's AI. Saves wait in line.",
+                )
+                else -> ReadingRowCopy("On this phone · not available", "Saves wait until you pick another way.")
+            }
+            ReadMode.CLOUD -> ReadingRowCopy("In the cloud", "Gemini in the cloud reads your saves, images too.")
+            ReadMode.HAND -> ReadingRowCopy("By hand", "No save is sent to be read.")
+            null -> ReadingRowCopy("Not chosen yet", "Saves wait until you pick how Kept reads.")
         }
     }
 
-    /** H68: on a phone without Nano, Cloud help also reads saves, images included. */
-    fun cloudHelpBody(device: DeviceModelState?): String =
-        if (device == DeviceModelState.UNAVAILABLE) "Reads your saves, images too. Ask, Fill in."
+    /** H68: before a saved choice, Cloud help also reads saves on a phone without Nano, images included. */
+    fun cloudHelpBody(device: DeviceModelState?, readMode: ReadMode? = null): String =
+        if (readMode == null && device == DeviceModelState.UNAVAILABLE) "Reads your saves, images too. Ask, Fill in."
         else "Ask, Fill in. Text and links, never images."
 
     fun sentLine(count: Int): String = when (count) {
@@ -87,13 +78,6 @@ object SettingsCopy {
             else -> "All $saves saves and their images, your collections"
         }
         return "$what, the Ask chat and the What was sent log go from this phone. Settings stay. This can't be undone."
-    }
-
-    /** k-unsupported info card: today's limits as the quota sees them (RC-backed, H57). */
-    fun unsupportedLimits(reads: MeterView?, answers: MeterView?): String = buildString {
-        append(reads?.let { "Free: ${it.limit} saves read a day. " } ?: "Free saves read every day. ")
-        answers?.let { append("Questions (Ask) count separately: ${it.limit} a day. ") }
-        append("Google uses it only to answer, not to improve its products.")
     }
 
     fun aboutLine(version: String) = "Privacy policy · Apache-2.0 · v$version"

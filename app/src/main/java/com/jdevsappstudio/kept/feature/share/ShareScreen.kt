@@ -142,6 +142,8 @@ private fun ShareState.body(): UiText? = when (phase) {
         ReadRoute.CLOUD -> UiText.Res(if (readsOut) R.string.share_route_reads_out else R.string.share_route_cloud)
         ReadRoute.OFFLINE -> UiText.Res(R.string.share_route_offline)
         ReadRoute.NEEDS_CONSENT -> UiText.Res(R.string.share_route_consent)
+        ReadRoute.PHONE_WAIT -> UiText.Res(R.string.share_route_phone_wait)
+        ReadRoute.BY_HAND -> UiText.Res(R.string.share_route_hand)
         null -> null
     }
     SharePhase.ALREADY_KEPT -> UiText.Res(R.string.share_already_body)

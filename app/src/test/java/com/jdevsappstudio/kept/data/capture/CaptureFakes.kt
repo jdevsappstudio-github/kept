@@ -41,6 +41,8 @@ class FakeSaveStore : SaveLocalDataSource {
     override suspend fun earliestDue(): Long? = null
     override suspend fun requeueInterrupted() = Unit
     override suspend fun requeue(id: Long) = Unit
+    var requeuedUnread = 0
+    override suspend fun requeueUnread() { requeuedUnread++ }
     override suspend fun saveThumb(id: Long, path: String) = Unit
     override suspend fun saveCard(id: Long, card: CardDraft, readBy: ReadBy, model: String?, now: Long) = Unit
     override suspend fun saveFailure(id: Long, reason: ReadFailure, attempts: Int, retryAt: Long?) = Unit

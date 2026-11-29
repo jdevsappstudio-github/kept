@@ -43,11 +43,18 @@ import org.koin.android.ext.koin.androidContext
 import java.io.File
 import org.koin.core.module.dsl.viewModel
 import com.jdevsappstudio.kept.data.ai.DeviceModelDownloads
+import com.jdevsappstudio.kept.data.ai.DebugReadingFlags
+import com.jdevsappstudio.kept.data.ai.PretendReadyReader
+import com.jdevsappstudio.kept.data.ai.ModelDownload
+import com.jdevsappstudio.kept.data.queue.ReadModeSwitcher
+import com.jdevsappstudio.kept.feature.readmode.ReadChoiceViewModel
+import com.jdevsappstudio.kept.feature.readmode.PhoneTroubleViewModel
 import com.jdevsappstudio.kept.feature.home.homeReady
 import com.jdevsappstudio.kept.feature.onboarding.ModelViewModel
 import com.jdevsappstudio.kept.feature.onboarding.OnboardingGate
 import com.jdevsappstudio.kept.feature.onboarding.OnboardingViewModel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import com.jdevsappstudio.kept.data.library.LibraryLocalDataSource
@@ -115,7 +122,11 @@ val appModule = module {
     single { CloudQuota(get(), get(), SystemQuotaDay()) }
     // AdMob comes later; debug builds pay out at once so the bonus path can be checked on the phone.
     single<RewardedAds> { NoRewardedAds() } // H66: no ad in the MVP; InstantRewardedAds checks the ad path by hand
-    single<CardReader> { FirebaseCardReader(firebaseConfigured = BuildConfig.HAS_FIREBASE, config = get()) }
+    single { DebugReadingFlags(androidContext()) }
+    single<CardReader> {
+        val real = FirebaseCardReader(firebaseConfigured = BuildConfig.HAS_FIREBASE, config = get())
+        if (BuildConfig.DEBUG) PretendReadyReader(real, get()) else real
+    }
     single { KeptDatabase.build(androidContext()) }
     single { get<KeptDatabase>().saveDao() }
     single<SaveLocalDataSource> { RoomSaveDataSource(get(), get(IMAGE_DISPATCHER)) }
@@ -138,7 +149,31 @@ val appModule = module {
     }
     single { ReadNotifications(androidContext()) }
     single<BackgroundReads> { WorkBackgroundReads(androidContext(), get()) }
-    single { ReadQueue(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(APP_SCOPE)) }
+    single {
+        val downloads = get<DeviceModelDownloads>()
+        ReadQueue(
+            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(APP_SCOPE),
+            modelReady = downloads.state.map { it.phase == ModelDownload.Phase.DONE },
+        )
+    }
+    single {
+        // The queue is looked up when needed: it must not be built just because the choice screen opens.
+        val saves = get<SaveLocalDataSource>()
+        ReadModeSwitcher(get(), saves) { get<ReadQueue>().retry() }
+    }
+    viewModel {
+        val quota = get<CloudQuota>()
+        ReadChoiceViewModel(
+            get(), get(), get<CardReader>()::deviceModelState,
+            reads = quota.observe(CloudMeter.READS), answers = quota.observe(CloudMeter.ANSWERS),
+        )
+    }
+    viewModel {
+        val queue = get<ReadQueue>()
+        PhoneTroubleViewModel(
+            queue.phoneTrouble, get(), get(), get(), queue::retry, reads = get<CloudQuota>().observe(CloudMeter.READS),
+        )
+    }
     worker { params -> CloudReadWorker(androidContext(), params.get(), get(), get(), get()) }
     single { Snackbars(get(APP_SCOPE)) }
     single { PickedImports(get(), get(), get(APP_SCOPE)) }
@@ -153,6 +188,7 @@ val appModule = module {
             reads = get<CloudQuota>().observe(CloudMeter.READS),
             examples = get(),
             holdReading = queue::hold,
+            phoneFailing = queue.phoneTrouble.failing,
         )
     }
     // Onboarding (H70).
@@ -203,10 +239,8 @@ val appModule = module {
     single<ContentWiper> { AndroidContentWiper(androidContext(), get(), get(), get(), Dispatchers.IO) }
     viewModel { SettingsViewModel(get(), get<CardReader>()::deviceModelState) }
     viewModel {
-        val quota = get<CloudQuota>()
         PrivacyViewModel(
             get(), get(), get(), get(), get(), get<SaveLocalDataSource>().observeCounts(), get<CardReader>()::deviceModelState,
-            reads = quota.observe(CloudMeter.READS), answers = quota.observe(CloudMeter.ANSWERS),
         )
     }
     // Fill in with cloud (H59): URL context on a caption-only link, 1 answer.

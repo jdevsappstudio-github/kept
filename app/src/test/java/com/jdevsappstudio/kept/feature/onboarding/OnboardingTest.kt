@@ -119,7 +119,7 @@ class OnboardingRulesTest {
         assertThat(OnboardingRules.phoneLine(DeviceModelState.DOWNLOADABLE, ModelDownload(ModelDownload.Phase.FAILED, 1), false)?.text)
             .isEqualTo("Phone AI download stopped. Tap to try again.")
         assertThat(OnboardingRules.phoneLine(DeviceModelState.UNAVAILABLE, idle, true)?.target).isNull()
-        assertThat(OnboardingRules.phoneLine(DeviceModelState.UNAVAILABLE, idle, false)?.target).isEqualTo(PhoneLine.Target.UNSUPPORTED)
+        assertThat(OnboardingRules.phoneLine(DeviceModelState.UNAVAILABLE, idle, false)?.target).isEqualTo(PhoneLine.Target.READ_CHOICE)
     }
 
     @Test
@@ -235,11 +235,11 @@ class OnboardingViewModelTest {
         )
 
     @Test
-    fun `no Nano, Get started goes to the honest choice first`() = runTest {
+    fun `Get started goes to the reading choice first`() = runTest {
         val vm = vm(DeviceModelState.UNAVAILABLE)
         keepActive(vm.state)
         vm.onAction(OnboardingAction.OnGetStarted)
-        assertThat(vm.events.first()).isEqualTo(OnboardingEvent.ToUnsupported)
+        assertThat(vm.events.first()).isEqualTo(OnboardingEvent.ToReadChoice)
         assertThat(vm.state.value.cloudPhone).isTrue()
     }
 
@@ -249,7 +249,7 @@ class OnboardingViewModelTest {
         val vm = vm(DeviceModelState.DOWNLOADABLE, reader)
         keepActive(vm.state)
         vm.onAction(OnboardingAction.OnGetStarted)
-        assertThat(vm.events.first()).isEqualTo(OnboardingEvent.ToTypes)
+        assertThat(vm.events.first()).isEqualTo(OnboardingEvent.ToReadChoice)
         assertThat(reader.downloads).isEqualTo(1)
     }
 

@@ -1,6 +1,7 @@
 package com.jdevsappstudio.kept.feature.onboarding
 
 import com.jdevsappstudio.kept.core.model.ReadBy
+import com.jdevsappstudio.kept.core.model.ReadMode
 import com.jdevsappstudio.kept.core.model.Save
 import com.jdevsappstudio.kept.core.model.SaveStatus
 import com.jdevsappstudio.kept.core.model.SaveType
@@ -18,7 +19,7 @@ enum class FirstCardKind { RECIPE, PLACE, ITEMS, OTHER }
 
 /** k-ob-ready's phone-AI line; [target] = where a tap goes (null = not tappable). */
 data class PhoneLine(val text: String, val target: Target?) {
-    enum class Target { MODEL, UNSUPPORTED }
+    enum class Target { MODEL, READ_CHOICE }
 }
 
 /** k-model / k-model-failed copy (H70: status text only, no % bar). */
@@ -129,11 +130,16 @@ object OnboardingRules {
         Regex("""in \d+ seconds?""").find(line)?.value ?: "Nothing left it.".takeIf { it in line }
 
     /** Under a card that isn't read yet, or couldn't be. */
-    fun pendingLine(save: Save, device: DeviceModelState?, pause: QueuePause, cloudHelp: Boolean): String = when {
-        save.status == SaveStatus.NEEDS_LOOK -> NeedLookRules.failCopy(save.failReason, cloudHelp).line
+    fun pendingLine(
+        save: Save, device: DeviceModelState?, pause: QueuePause, cloudHelp: Boolean, readMode: ReadMode? = null,
+    ): String = when {
+        save.status == SaveStatus.NEEDS_LOOK -> NeedLookRules.failCopy(save.failReason, cloudHelp, readMode).line
         save.status == SaveStatus.READING -> "Reading it now…"
         pause == QueuePause.NEEDS_CONSENT && device.gettingReady() -> "It’s kept. Reading starts once your phone’s AI is ready."
         pause == QueuePause.NEEDS_CONSENT -> "It’s kept. Cloud help is off: tag it by hand."
+        pause == QueuePause.PHONE_WAIT && device.gettingReady() -> "It’s kept. Reading starts once your phone’s AI is ready."
+        pause == QueuePause.PHONE_WAIT -> "It’s kept. It waits for reading on this phone."
+        pause == QueuePause.BY_HAND -> "It’s kept. You chose to tag by hand."
         pause == QueuePause.OFFLINE -> "It’s kept. Reading starts when you’re back online."
         pause == QueuePause.CLOUD_CAP -> "It’s kept. Today’s cloud reads are used up, so it’s read after midnight."
         pause == QueuePause.NOT_SET_UP -> "It’s kept. Reading isn’t set up in this build."
@@ -143,7 +149,8 @@ object OnboardingRules {
     /** Tag it by hand: offered when Kept won't read it on its own. */
     fun canTagByHand(save: Save, device: DeviceModelState?, pause: QueuePause): Boolean =
         save.status == SaveStatus.NEEDS_LOOK ||
-            (save.status == SaveStatus.QUEUED && pause == QueuePause.NEEDS_CONSENT && !device.gettingReady())
+            (save.status == SaveStatus.QUEUED && (pause == QueuePause.BY_HAND ||
+                (pause in listOf(QueuePause.NEEDS_CONSENT, QueuePause.PHONE_WAIT) && !device.gettingReady())))
 
     fun cardFoot(save: Save): String = when (cardKind(save)) {
         FirstCardKind.RECIPE ->
@@ -166,13 +173,19 @@ object OnboardingRules {
 
     // --- k-ob-ready (Home) and k-model
 
-    fun phoneLine(device: DeviceModelState?, download: ModelDownload, cloudHelp: Boolean): PhoneLine? = when {
+    fun phoneLine(
+        device: DeviceModelState?, download: ModelDownload, cloudHelp: Boolean, readMode: ReadMode? = null,
+    ): PhoneLine? = when {
+        readMode == ReadMode.CLOUD -> PhoneLine("Reads with Gemini in the cloud.", null)
+        readMode == ReadMode.HAND -> PhoneLine("You tag saves by hand. Tap to change.", PhoneLine.Target.READ_CHOICE)
+        readMode == ReadMode.PHONE && device == DeviceModelState.UNAVAILABLE ->
+            PhoneLine("Reading on this phone isn’t available. Saves wait.", PhoneLine.Target.READ_CHOICE)
         device == null || device == DeviceModelState.AVAILABLE || download.phase == ModelDownload.Phase.DONE -> null
         device.gettingReady() && download.phase == ModelDownload.Phase.FAILED ->
             PhoneLine("Phone AI download stopped. Tap to try again.", PhoneLine.Target.MODEL)
         device.gettingReady() -> PhoneLine("Phone AI getting ready. You can save now.", PhoneLine.Target.MODEL)
         cloudHelp -> PhoneLine("Reads with Gemini in the cloud.", null)
-        else -> PhoneLine("No phone AI here: tag by hand, or read with cloud.", PhoneLine.Target.UNSUPPORTED)
+        else -> PhoneLine("No phone AI here: tag by hand, or read with cloud.", PhoneLine.Target.READ_CHOICE)
     }
 
     const val MODEL_BODY = "Your phone downloads its built-in AI model once. After that Kept reads with no internet."
