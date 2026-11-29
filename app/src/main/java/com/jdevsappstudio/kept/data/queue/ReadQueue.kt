@@ -116,6 +116,7 @@ class ReadQueue(
 
     private suspend fun drain(foreground: Boolean) {
         var workerAsked = false
+        var timeouts = 0 // online timeouts in a row (see RetryPolicy.onlineTimeoutWait)
         while (true) {
             val route = routing.current()
             _route.value = route
@@ -145,13 +146,22 @@ class ReadQueue(
                 continue
             }
             when (val outcome = readOne(save, engine)) {
-                Outcome.Done -> if (engine == ReadEngine.CLOUD) quota.use(CloudMeter.READS)
+                Outcome.Done -> {
+                    timeouts = 0
+                    if (engine == ReadEngine.CLOUD) quota.use(CloudMeter.READS)
+                }
                 is Outcome.Failed -> {
                     val decision = RetryPolicy.decide(outcome.reason, save.attempts, clock())
                     when (decision) {
                         is RetryDecision.Wait -> {
                             store.saveFailure(save.id, outcome.reason, decision.attempts, decision.at)
-                            if (outcome.reason == ReadFailure.OFFLINE) return pause(QueuePause.OFFLINE)
+                            if (outcome.reason == ReadFailure.OFFLINE) {
+                                // Really offline: the network trigger restarts the queue. Online: a timeout, retry here.
+                                if (!network.isOnline()) return pause(QueuePause.OFFLINE)
+                                timeouts++
+                                delay(RetryPolicy.onlineTimeoutWait(timeouts))
+                                continue
+                            }
                             if (outcome.reason == ReadFailure.QUOTA) return pause(QueuePause.CLOUD_CAP)
                             if (decision.pauseQueue) delay((decision.at - clock()).coerceIn(0, 60_000))
                         }

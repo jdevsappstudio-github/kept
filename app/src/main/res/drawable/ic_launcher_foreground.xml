@@ -1,12 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Kept mark (design doc H10): three saves fanned into a stack, the top one ticked. Drawn in the doc's 48-unit
+     space, scaled 1.9x into the 108dp adaptive canvas so the stack sits inside the 66dp safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <group android:pivotX="54" android:pivotY="58" android:rotation="-12">
-        <path android:fillColor="#8FCDA8" android:pathData="M40,38h28a5,5 0 0 1 5,5v30a5,5 0 0 1 -5,5h-28a5,5 0 0 1 -5,-5v-30a5,5 0 0 1 5,-5z" />
+    <group android:scaleX="1.9" android:scaleY="1.9" android:translateX="8.4" android:translateY="8.4">
+        <group android:pivotX="21" android:pivotY="25" android:rotation="-14">
+            <path android:fillColor="#7FD1A3" android:pathData="M16,13h10a5,5 0 0 1 5,5v15a5,5 0 0 1 -5,5h-10a5,5 0 0 1 -5,-5v-15a5,5 0 0 1 5,-5z" />
+        </group>
+        <group android:pivotX="25" android:pivotY="23" android:rotation="-2">
+            <path android:fillColor="#9DB8FF" android:pathData="M20,11h10a5,5 0 0 1 5,5v15a5,5 0 0 1 -5,5h-10a5,5 0 0 1 -5,-5v-15a5,5 0 0 1 5,-5z" />
+        </group>
+        <group android:pivotX="28" android:pivotY="23" android:rotation="10">
+            <path android:fillColor="#C886B8" android:pathData="M23,10h10a5,5 0 0 1 5,5v16a5,5 0 0 1 -5,5h-10a5,5 0 0 1 -5,-5v-16a5,5 0 0 1 5,-5z" />
+            <path android:strokeColor="#FFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round"
+                android:pathData="M23.5,23.5l3.2,3.2l6,-6.4" />
+        </group>
     </group>
-    <group android:pivotX="54" android:pivotY="58" android:rotation="8">
-        <path android:fillColor="#A9BCF0" android:pathData="M40,38h28a5,5 0 0 1 5,5v30a5,5 0 0 1 -5,5h-28a5,5 0 0 1 -5,-5v-30a5,5 0 0 1 5,-5z" />
-    </group>
-    <path android:fillColor="#C886B8" android:pathData="M40,34h28a5,5 0 0 1 5,5v30a5,5 0 0 1 -5,5h-28a5,5 0 0 1 -5,-5v-30a5,5 0 0 1 5,-5z" />
-    <path android:fillColor="#FFFDF9" android:pathData="M42,42h20v3h-20zM42,49h24v3h-24zM42,56h16v3h-16z" />
 </vector>

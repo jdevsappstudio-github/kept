@@ -34,6 +34,12 @@ object RetryPolicy {
         }
     }
 
+    /**
+     * An OFFLINE failure while the phone is online is a timeout (29 Nov: a fresh install's first App Check token took
+     * 5 min). Nothing in the network would restart the queue, so it waits here: 30 s after the first, then 2 min.
+     */
+    fun onlineTimeoutWait(streak: Int): Long = if (streak <= 1) 30_000L else 120_000L
+
     /** 2 s, 4 s, 8 s … capped at 60 s. */
     fun backoff(tried: Int): Long =
         (BACKOFF_START_MS shl (tried - 1).coerceIn(0, 10)).coerceAtMost(BACKOFF_MAX_MS)

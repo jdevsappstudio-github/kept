@@ -2,6 +2,21 @@
 
 **Screenshots and saves, read into searchable cards, on any Android phone.**
 
+![Kept: your saves, finally useful](docs/images/feature.png)
+
+**[⬇ Download the APK](https://github.com/jdevsappstudio-github/kept/releases/latest)** ·
+**[▶ Demo video](https://youtu.be/hMmcSS8HZkU)** ·
+**[Website](https://jdevsappstudio.com/kept/)** ·
+[Google Play](https://play.google.com/store/apps/details?id=com.jdevsappstudio.kept) (in review) ·
+[Privacy](PRIVACY.md)
+
+<p>
+  <img src="docs/images/screen-1.webp" width="200" alt="Home: saves tagged, a Shakshuka recipe card and filter chips">
+  <img src="docs/images/screen-3.webp" width="200" alt="One screenshot read into five movie entries">
+  <img src="docs/images/screen-2.webp" width="200" alt="A card's detail page with summary, tags and ingredients">
+  <img src="docs/images/screen-4.webp" width="200" alt="Search finds a word that only appears inside a screenshot">
+</p>
+
 People screenshot and share things they mean to come back to: a recipe reel, five movies a friend posted, a café in Goa,
 an event poster, an app to try. Then those saves sink into a camera roll of thousands. Kept reads each screenshot or
 shared link into a card (title, summary, type, tags, the items inside it, place, date, link), sorts the cards onto shelves
@@ -18,14 +33,36 @@ The reading is **hybrid, through Firebase AI Logic**:
 
 Built for the #BuildHybridAI hackathon (Nov 2026). Licence: Apache-2.0.
 
+## Demo video
+
+▶ **Watch on YouTube: https://youtu.be/hMmcSS8HZkU** (2:53, English captions).
+
+[![Kept demo video](https://img.youtube.com/vi/hMmcSS8HZkU/hqdefault.jpg)](https://youtu.be/hMmcSS8HZkU)
+
+Recorded on a OnePlus 8, which has no Gemini Nano, so the video shows the cloud path; the on-device path is
+described [below](#how-kept-uses-firebase-ai-logic).
+
 ## Try it
 
-- **Google Play:** [Kept: Save, Sort, Search](https://play.google.com/store/apps/details?id=com.jdevsappstudio.kept)
-  (free, no ads, no sign-in).
-- **APK:** the latest [GitHub release](https://github.com/jdevsappstudio-github/kept/releases) has the Play-signed APK.
-  Install it on Android 8.0+ (allow installs from your browser or file manager).
+**Google Play:** [Kept: Save, Sort, Search](https://play.google.com/store/apps/details?id=com.jdevsappstudio.kept) is
+in Google's review. Until the listing is live, use the APK. This README will link the listing once it's up.
 
-Every feature is free and unlocked. Cloud use has a daily cap so one person can't drain the shared quota: 100 cloud reads
+**APK (any Android 8.0+ phone):**
+
+1. On the phone, download `kept-<version>.apk` from the
+   [latest release](https://github.com/jdevsappstudio-github/kept/releases/latest). It's signed by Google Play, so App
+   Check passes.
+2. Allow installs from your browser or file manager when Android asks.
+3. Play Protect may say the app is unknown, because Kept isn't on Play yet. Tap **Send this time** (or **Don't send**)
+   and the install carries on.
+
+   <img src="docs/images/play-protect.webp" width="260" alt="Play Protect dialog: Send app for a security check? with Always send, Send this time and Don't send">
+4. Open Kept. On a phone without Gemini Nano, choose to read in the cloud. Nothing to save yet? Tap **Try 3 examples**.
+
+Use a real phone if you can: Kept was built and tested on real phones, and cloud reads are protected by App Check with
+Play Integrity.
+
+No account, no sign-in, no ads. Every feature is free and unlocked. Cloud use has a daily cap so one person can't drain the shared quota: 100 cloud reads
 and 20 answers a day, reset at midnight.
 
 A quick tour: share a link or pick a few screenshots (+ button) → watch them read into cards → open **Shelves** → search
@@ -127,7 +164,7 @@ key *and* the previous classical key, which older Android versions still receive
 ### Gemini Nano
 
 On-device reading needs a phone where AICore offers Gemini Nano to third-party apps. Kept checks
-`onDeviceExtension.checkStatus()` at onboarding and offers the download (`DOWNLOADABLE` → progress → ready). Without
+`onDeviceExtension.checkStatus()` at onboarding and offers the download (`DOWNLOADABLE` → downloading → ready). Without
 Nano the app runs fully on the cloud path once you allow it.
 
 ## Privacy
@@ -138,10 +175,8 @@ turns on cloud help, and every cloud request is shown in the Sent log. See [PRIV
 
 ## Built during the hackathon
 
-Kept grows out of an earlier private prototype of a screenshot organizer by the same developer, which used ML Kit OCR
-and a local embedding model. That approach was dropped: this repository was started fresh on 25 Nov 2026, and the
-Firebase AI Logic hybrid reader, the design, the data layer and every screen here were built during the hackathon.
-AI coding assistants were used, as the rules allow.
+This repository was started on 25 Nov 2026. The Firebase AI Logic hybrid reader, the design, the data layer and
+every screen were built during the hackathon. AI coding assistants were used, as the rules allow.
 
 ## Licence
 

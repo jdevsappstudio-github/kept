@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 
 @Stable
 data class SettingsState(
-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val themeMode: ThemeMode = ThemeMode.LIGHT,
     /** The saved choice; the screen shows it on only while Android lets Kept post too. */
     val readingUpdates: Boolean = true,
     val privacyLine: String = "",

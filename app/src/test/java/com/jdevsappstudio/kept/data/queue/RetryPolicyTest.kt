@@ -30,4 +30,16 @@ class RetryPolicyTest {
     }
 
     @Test fun `backoff caps at a minute`() = assertThat(RetryPolicy.backoff(9)).isEqualTo(60_000L)
+
+    @Test fun `online timeout waits 30 s first, then 2 min`() {
+        assertThat(RetryPolicy.onlineTimeoutWait(1)).isEqualTo(30_000L)
+        assertThat(RetryPolicy.onlineTimeoutWait(2)).isEqualTo(120_000L)
+        assertThat(RetryPolicy.onlineTimeoutWait(7)).isEqualTo(120_000L)
+    }
+
+    @Test fun `offline still waits for the network, not counted`() {
+        val d = RetryPolicy.decide(ReadFailure.OFFLINE, attempts = 1, now = 5L) as RetryDecision.Wait
+        assertThat(d.attempts).isEqualTo(1)
+        assertThat(d.at).isEqualTo(5L)
+    }
 }
